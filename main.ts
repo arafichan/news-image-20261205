@@ -36,6 +36,13 @@ const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 const ENTRY_NAME = "entry.png";
 const EXPECTED_WIDTH = 1024;
 const EXPECTED_HEIGHT = 1024;
+// Digest of entry.png as rendered at build time (deterministic Pillow
+// render from stories.json, verified by two identical renders). Checking
+// the source against it means a corrupted or swapped-in image in the
+// repository fails loudly here instead of being copied through as if
+// it were the verified entry.
+const EXPECTED_SHA256 =
+  "efa8bac5e42b4d4a20b3a027acb40df50a31543b0651420a50223732bcac7502";
 
 function sha256Hex(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -51,6 +58,12 @@ const sourcePath = new URL(`./${ENTRY_NAME}`, import.meta.url).pathname;
 const destDir = OUTPUT_DIR;
 mkdirSync(destDir, { recursive: true });
 const destPath = join(destDir, ENTRY_NAME);
+
+// 0. The source must be the exact image rendered at build time: a
+// corrupted or replaced entry.png is refused before anything is copied.
+if (sha256Hex(sourcePath) !== EXPECTED_SHA256) {
+  fail("source image digest mismatch: entry.png is not the verified render");
+}
 
 // The copy itself.
 copyFileSync(sourcePath, destPath);
